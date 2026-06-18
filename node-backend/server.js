@@ -13,12 +13,16 @@ const jwt       = require('jsonwebtoken');
 const os        = require('os');
 
 // ================================================================
-// PATHS
+// PATHS — works locally AND on Render/cloud
 // ================================================================
 const ROOT         = path.join(__dirname, '..');
-const STORAGE_DIR  = path.join(ROOT, 'storage');
-const BACKUP_DIR   = path.join(ROOT, 'backups');
-const DB_DIR       = path.join(ROOT, 'database');
+// On cloud hosts (Render free tier), use /tmp for writable storage
+// Locally, use project directories for persistence
+const IS_CLOUD     = process.env.RENDER || process.env.RAILWAY_ENVIRONMENT || process.env.FLY_APP_NAME;
+const DATA_ROOT    = IS_CLOUD ? '/tmp/cloudsync' : ROOT;
+const STORAGE_DIR  = path.join(DATA_ROOT, 'storage');
+const BACKUP_DIR   = path.join(DATA_ROOT, 'backups');
+const DB_DIR       = path.join(DATA_ROOT, 'database');
 const DB_PATH      = path.join(DB_DIR, 'app.db');
 const FRONTEND_DIR = path.join(ROOT, 'frontend');
 const JWT_SECRET   = process.env.JWT_SECRET || 'cloudsync-jwt-secret-2024-xK9mP';

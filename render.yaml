@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: cloudsync-platform
+    env: node
+    region: oregon
+    plan: free
+    rootDir: node-backend
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NODE_VERSION
+        value: 22.18.0
