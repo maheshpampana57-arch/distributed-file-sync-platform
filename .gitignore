@@ -1,0 +1,55 @@
+# ============================================================
+# CloudSync — Distributed File Sync & Backup Platform
+# .gitignore
+# ============================================================
+
+# ---- User Data (never commit) ----
+storage/
+backups/
+database/
+
+# Keep directory placeholders
+!storage/.gitkeep
+!backups/.gitkeep
+!database/.gitkeep
+
+# ---- Node.js ----
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+
+# ---- Java / Maven ----
+backend/target/
+*.jar
+*.war
+*.class
+*.iml
+
+# ---- IDE ----
+.idea/
+.vscode/
+*.code-workspace
+.project
+.classpath
+.settings/
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Logs ----
+*.log
+logs/
+
+# ---- Environment ----
+.env
+.env.local
+.env.production
+
+# ---- Temp / Build ----
+dist/
+build/
+tmp/

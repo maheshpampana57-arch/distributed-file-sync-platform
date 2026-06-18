@@ -1,0 +1,34 @@
+version: '3.9'
+
+services:
+  filesync-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cloudsync-platform
+    ports:
+      - "8080:8080"
+    volumes:
+      # Persist uploaded files
+      - ./storage:/app/storage
+      # Persist backup snapshots
+      - ./backups:/app/backups
+      # Persist SQLite database
+      - ./database:/app/database
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - APP_STORAGE_PATH=/app/storage
+      - APP_BACKUP_PATH=/app/backups
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    networks:
+      - filesync-net
+
+networks:
+  filesync-net:
+    driver: bridge

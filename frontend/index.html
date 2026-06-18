@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudSync — Distributed File Sync & Backup Platform</title>
+  <meta name="description" content="Secure cloud-style distributed file synchronization and backup platform." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ============================================================ LOADING ============================================================ -->
+<div class="loading-screen" id="loadingScreen">
+  <div class="loading-logo">☁️</div>
+  <div class="loading-title">CloudSync Platform</div>
+  <div class="loading-bar"><div class="loading-fill"></div></div>
+  <div class="loading-text">Initializing secure file system…</div>
+</div>
+
+<!-- ============================================================ TOAST ============================================================ -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ============================================================ LOGIN SCREEN ============================================================ -->
+<div class="login-screen" id="loginScreen">
+  <!-- Animated background orbs -->
+  <div class="login-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="login-card">
+    <!-- Logo -->
+    <div class="login-logo">
+      <div class="login-logo-icon">☁️</div>
+      <div class="login-logo-text">CloudSync</div>
+      <div class="login-logo-sub">Distributed File Sync Platform</div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Sign In</button>
+      <button class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Create Account</button>
+    </div>
+
+    <!-- Login Form -->
+    <form class="auth-form" id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <div class="form-input-wrap">
+          <span class="form-icon">👤</span>
+          <input type="text" class="form-input" id="loginUsername" placeholder="Enter your username" autocomplete="username" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="form-input-wrap">
+          <span class="form-icon">🔒</span>
+          <input type="password" class="form-input" id="loginPassword" placeholder="Enter your password" autocomplete="current-password" required />
+          <span class="form-icon-right toggle-pw" onclick="togglePassword('loginPassword', this)">👁️</span>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary w-full btn-lg auth-submit" id="loginBtn">
+        <span class="btn-text">Sign In</span>
+        <span class="btn-spinner spinner" style="display:none;"></span>
+      </button>
+      <div class="auth-hint">Default admin: <code>admin</code> / <code>admin123</code></div>
+    </form>
+
+    <!-- Register Form -->
+    <form class="auth-form hidden" id="registerForm" onsubmit="handleRegister(event)">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <div class="form-input-wrap">
+          <span class="form-icon">👤</span>
+          <input type="text" class="form-input" id="regUsername" placeholder="Choose a username" autocomplete="username" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <div class="form-input-wrap">
+          <span class="form-icon">📧</span>
+          <input type="email" class="form-input" id="regEmail" placeholder="your@email.com" autocomplete="email" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="form-input-wrap">
+          <span class="form-icon">🔒</span>
+          <input type="password" class="form-input" id="regPassword" placeholder="Min 6 characters" autocomplete="new-password" required minlength="6" />
+          <span class="form-icon-right toggle-pw" onclick="togglePassword('regPassword', this)">👁️</span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm Password</label>
+        <div class="form-input-wrap">
+          <span class="form-icon">🔒</span>
+          <input type="password" class="form-input" id="regConfirm" placeholder="Re-enter password" autocomplete="new-password" required />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary w-full btn-lg auth-submit" id="registerBtn">
+        <span class="btn-text">Create Account</span>
+        <span class="btn-spinner spinner" style="display:none;"></span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- ============================================================ MODALS ============================================================ -->
+<div class="modal-overlay" id="renameModal">
+  <div class="modal">
+    <div class="modal-title">✏️ Rename File</div>
+    <input type="text" class="input-field w-full" id="renameInput" placeholder="New filename with extension" />
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('renameModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmRename()">✓ Rename</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="moveModal">
+  <div class="modal">
+    <div class="modal-title">📁 Move File</div>
+    <p class="text-sm text-muted mb-4">Select destination folder:</p>
+    <div id="moveFolderList" style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('moveModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmMove()">📂 Move</button>
+    </div>
+  </div>
+</div>
+
+<!-- User Profile Modal -->
+<div class="modal-overlay" id="profileModal">
+  <div class="modal">
+    <div class="modal-title">👤 My Profile</div>
+    <div id="profileInfo" style="margin-bottom:20px;"></div>
+    <hr style="border-color:var(--glass-border);margin-bottom:20px;" />
+    <div class="modal-title" style="font-size:15px;">🔒 Change Password</div>
+    <div class="form-group mt-2">
+      <input type="password" class="form-input" id="currentPw" placeholder="Current password" />
+    </div>
+    <div class="form-group">
+      <input type="password" class="form-input" id="newPw" placeholder="New password (min 6 chars)" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('profileModal')">Close</button>
+      <button class="btn btn-primary" onclick="changePassword()">Update Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ APP LAYOUT ============================================================ -->
+<div class="app-layout hidden" id="appLayout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">☁️</div>
+      <div class="logo-text">CloudSync <span>Distributed Platform v2.0</span></div>
+    </div>
+
+    <!-- User Badge -->
+    <div class="user-badge" id="sidebarUserBadge">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebarUsername">Loading…</div>
+        <div class="user-role" id="sidebarRole">user</div>
+      </div>
+      <button class="icon-btn" style="margin-left:auto;" title="Profile" onclick="openProfile()">⚙️</button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-title">Navigation</div>
+      <div class="nav-item active" id="nav-dashboard" onclick="navigate('dashboard')"><span class="nav-icon">📊</span>Dashboard</div>
+      <div class="nav-item" id="nav-files" onclick="navigate('files')"><span class="nav-icon">📁</span>File Manager<span class="nav-badge" id="fileBadge">0</span></div>
+      <div class="nav-item" id="nav-folders" onclick="navigate('folders')"><span class="nav-icon">🗂️</span>Folder Manager</div>
+
+      <div class="nav-section-title">Operations</div>
+      <div class="nav-item" id="nav-sync" onclick="navigate('sync')"><span class="nav-icon">🔄</span>Sync Center</div>
+      <div class="nav-item" id="nav-backup" onclick="navigate('backup')"><span class="nav-icon">💾</span>Backup Center</div>
+
+      <div class="nav-section-title">Insights</div>
+      <div class="nav-item" id="nav-analytics" onclick="navigate('analytics')"><span class="nav-icon">📈</span>Analytics</div>
+
+      <!-- Admin only section -->
+      <div id="adminNavSection" style="display:none;">
+        <div class="nav-section-title" style="color:var(--accent-warning);">⚡ Admin</div>
+        <div class="nav-item" id="nav-admin" onclick="navigate('admin')"><span class="nav-icon">👑</span>Admin Panel<span class="nav-badge" style="background:var(--accent-warning);" id="adminUserBadge">0</span></div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="flex items-center gap-2 text-sm text-muted" style="margin-bottom:8px;">
+        <span class="status-dot" id="serverDot"></span>
+        <span id="serverStatus">Connecting…</span>
+      </div>
+      <button class="btn btn-secondary w-full btn-sm" onclick="logout()">🚪 Sign Out</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+    <header class="top-header">
+      <div class="header-title" id="headerTitle">Dashboard</div>
+      <div class="header-search">
+        <div class="search-input-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="globalSearch" placeholder="Search files, folders…" oninput="handleGlobalSearch(this.value)" />
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" title="Refresh" onclick="refreshCurrentPanel()">🔃</button>
+        <button class="icon-btn" title="Health Check" onclick="checkHealth()">💚</button>
+        <button class="icon-btn" title="Quick Backup" onclick="quickBackup()">💾</button>
+        <div class="user-chip" onclick="openProfile()" title="My Profile">
+          <div class="user-avatar-sm" id="headerAvatar">?</div>
+          <span id="headerUsername">User</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="content-panels">
+
+      <!-- DASHBOARD -->
+      <div class="panel active" id="panel-dashboard">
+        <h1 class="page-title">☁️ CloudSync Dashboard</h1>
+        <p class="page-subtitle" id="dashboardGreeting">Welcome back! Here's your platform overview.</p>
+        <div class="kpi-grid">
+          <div class="kpi-card" style="--card-accent:linear-gradient(90deg,#4f8ef7,#7c3aed);--card-icon-bg:rgba(79,142,247,.15);">
+            <div class="kpi-icon">📁</div>
+            <div class="kpi-info"><div class="kpi-label">Total Files</div><div class="kpi-value" id="kpi-files">—</div><div class="kpi-change">↑ Active files</div></div>
+          </div>
+          <div class="kpi-card" style="--card-accent:linear-gradient(90deg,#10b981,#059669);--card-icon-bg:rgba(16,185,129,.15);">
+            <div class="kpi-icon">💿</div>
+            <div class="kpi-info"><div class="kpi-label">Storage Used</div><div class="kpi-value" id="kpi-storage">—</div><div class="kpi-change text-success">↑ MB used</div></div>
+          </div>
+          <div class="kpi-card" style="--card-accent:linear-gradient(90deg,#f59e0b,#d97706);--card-icon-bg:rgba(245,158,11,.15);">
+            <div class="kpi-icon">🔄</div>
+            <div class="kpi-info"><div class="kpi-label">Sync Events</div><div class="kpi-value" id="kpi-sync">—</div><div class="kpi-change" style="color:var(--accent-warning)">↑ Total synced</div></div>
+          </div>
+          <div class="kpi-card" style="--card-accent:linear-gradient(90deg,#7c3aed,#6d28d9);--card-icon-bg:rgba(124,58,237,.15);">
+            <div class="kpi-icon">💾</div>
+            <div class="kpi-info"><div class="kpi-label">Backups Created</div><div class="kpi-value" id="kpi-backups">—</div><div class="kpi-change" style="color:#a78bfa">↑ Snapshots</div></div>
+          </div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="glass-card">
+            <div class="card-header"><div class="card-title"><span class="title-icon">⬆️</span>Recent Uploads</div><button class="btn btn-secondary btn-sm" onclick="navigate('files')">View All</button></div>
+            <div class="card-body"><div class="file-list-compact" id="recentUploadsList"><div class="empty-state"><div class="empty-icon">📂</div><h3>No files yet</h3><p>Upload your first file</p></div></div></div>
+          </div>
+          <div class="glass-card">
+            <div class="card-header"><div class="card-title"><span class="title-icon">⏱️</span>Activity Timeline</div><span class="badge badge-green">Live</span></div>
+            <div class="card-body"><div class="timeline" id="activityTimeline"><div class="empty-state"><div class="empty-icon">📋</div><h3>No activity yet</h3></div></div></div>
+          </div>
+        </div>
+        <div class="dashboard-grid three-col">
+          <div class="glass-card"><div class="card-body" style="display:flex;align-items:center;gap:16px;"><div style="font-size:36px;">💾</div><div><div class="text-sm text-muted">Last Backup</div><div style="font-weight:600;font-size:14px;margin-top:4px;" id="lastBackupTime">Never</div></div></div></div>
+          <div class="glass-card"><div class="card-body" style="display:flex;align-items:center;gap:16px;"><div style="font-size:36px;">🔄</div><div><div class="text-sm text-muted">Last Sync</div><div style="font-weight:600;font-size:14px;margin-top:4px;" id="lastSyncTime">Never</div></div></div></div>
+          <div class="glass-card"><div class="card-body" style="display:flex;align-items:center;gap:16px;"><div style="font-size:36px;">🟢</div><div><div class="text-sm text-muted">Server Status</div><div style="font-weight:600;font-size:14px;margin-top:4px;" id="healthStatus">Checking…</div></div></div></div>
+        </div>
+      </div>
+
+      <!-- FILE MANAGER -->
+      <div class="panel" id="panel-files">
+        <h1 class="page-title">📁 File Manager</h1>
+        <p class="page-subtitle">Upload, organize, version, and manage your files</p>
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="fileInput" multiple accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg,.zip,.csv,.xlsx" onchange="handleFileSelect(event)" />
+          <div class="upload-icon">📤</div>
+          <div class="upload-title">Drop files here or click to upload</div>
+          <div class="upload-subtitle">Drag & drop anywhere in this zone</div>
+          <div class="upload-allowed">PDF, DOCX, TXT, PNG, JPG, ZIP, CSV, XLSX • Max 50 MB</div>
+        </div>
+        <div class="upload-progress" id="uploadProgress">
+          <div class="flex items-center justify-between text-sm"><span id="uploadFileName">Uploading…</span><span id="uploadPercent">0%</span></div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressFill"></div></div>
+        </div>
+        <div class="file-manager-toolbar">
+          <div class="breadcrumb"><span onclick="navigateFolder('/')">🏠 Root</span><span class="separator" id="folderBreadcrumb"></span></div>
+          <div style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;">
+            <input type="text" class="input-field" id="fileSearch" placeholder="🔍 Search files…" style="width:220px;" oninput="searchFiles(this.value)" />
+            <select class="input-field" id="typeFilter" onchange="filterByType(this.value)" style="width:130px;">
+              <option value="">All Types</option>
+              <option value="pdf">PDF</option><option value="docx">DOCX</option><option value="txt">TXT</option>
+              <option value="png">PNG</option><option value="jpg">JPG</option><option value="zip">ZIP</option>
+            </select>
+          </div>
+        </div>
+        <div class="files-table-wrap glass-card">
+          <table id="filesTable">
+            <thead><tr><th>File</th><th>Type</th><th>Size</th><th>Version</th><th>Folder</th><th>Uploaded</th><th>Actions</th></tr></thead>
+            <tbody id="filesTableBody"><tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📭</div><h3>No files uploaded yet</h3></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- FOLDER MANAGER -->
+      <div class="panel" id="panel-folders">
+        <h1 class="page-title">🗂️ Folder Manager</h1>
+        <p class="page-subtitle">Create folders, browse hierarchy, and move files</p>
+        <div class="folder-layout">
+          <div class="glass-card">
+            <div class="card-header"><div class="card-title">📁 Folder Tree</div></div>
+            <div class="card-body">
+              <div class="folder-tree" id="folderTree"><div class="folder-node active" onclick="selectFolder('/')"><span class="folder-icon">🏠</span>Root (/)</div></div>
+              <div class="new-folder-input mt-2">
+                <input type="text" class="input-field" id="newFolderName" placeholder="New folder name…" />
+                <button class="btn btn-primary btn-sm" onclick="createFolder()">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div class="glass-card">
+            <div class="card-header"><div class="card-title" id="folderContentTitle">📂 Root Contents</div><span class="badge badge-blue" id="folderFileCount">0 files</span></div>
+            <div class="card-body"><div class="file-list-compact" id="folderContents"><div class="empty-state"><div class="empty-icon">📂</div><h3>Folder is empty</h3></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SYNC CENTER -->
+      <div class="panel" id="panel-sync">
+        <h1 class="page-title">🔄 Sync Center</h1>
+        <p class="page-subtitle">Manage multi-device synchronization</p>
+        <div class="sync-status-bar" id="syncStatusBar">
+          <div class="sync-status-indicator"><div class="sync-pulse idle" id="syncPulse"></div><span id="syncStateLabel">IDLE — Ready to sync</span></div>
+          <span class="text-sm text-muted" id="lastSyncLabel">Last sync: Never</span>
+          <div style="margin-left:auto;display:flex;gap:10px;">
+            <button class="btn btn-success btn-sm" id="btnStartSync" onclick="startSync()">▶ Start Sync</button>
+            <button class="btn btn-warning btn-sm" id="btnPauseSync" onclick="pauseSync()" disabled>⏸ Pause</button>
+            <button class="btn btn-primary btn-sm" id="btnResumeSync" onclick="resumeSync()" disabled>↩ Resume</button>
+          </div>
+        </div>
+        <div class="device-grid" id="deviceGrid">
+          <div class="device-card" id="device-0"><span class="device-icon">💻</span><div class="device-name">Device-A (Local)</div><div class="device-status"><span class="badge badge-green">Primary</span></div></div>
+          <div class="device-card" id="device-1"><span class="device-icon">☁️</span><div class="device-name">Device-B (Cloud)</div><div class="device-status"><span class="badge badge-blue">Replica</span></div></div>
+          <div class="device-card" id="device-2"><span class="device-icon">📱</span><div class="device-name">Device-C (Mobile)</div><div class="device-status"><span class="badge badge-purple">Replica</span></div></div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="glass-card"><div class="card-header"><div class="card-title">📋 Sync Queue</div><span class="badge badge-blue" id="queueSizeBadge">0 items</span></div><div class="card-body"><div class="sync-queue-list" id="syncQueueList"><div class="empty-state" style="padding:30px 0;"><div class="empty-icon">🔄</div><h3>Queue Empty</h3></div></div></div></div>
+          <div class="glass-card"><div class="card-header"><div class="card-title">📜 Sync History</div><button class="btn btn-secondary btn-sm" onclick="loadSyncHistory()">Refresh</button></div><div class="card-body"><div class="timeline" id="syncHistoryList"><div class="empty-state" style="padding:30px 0;"><div class="empty-icon">📋</div><h3>No sync history</h3></div></div></div></div>
+        </div>
+      </div>
+
+      <!-- BACKUP CENTER -->
+      <div class="panel" id="panel-backup">
+        <h1 class="page-title">💾 Backup Center</h1>
+        <p class="page-subtitle">Create snapshots, restore versions, manage backup history</p>
+        <div class="backup-actions-bar">
+          <button class="btn btn-primary btn-lg" onclick="createBackup()">💾 Create Backup Now</button>
+          <button class="btn btn-secondary btn-lg" onclick="loadBackupHistory()">🔃 Refresh History</button>
+        </div>
+        <div class="creating-animation" id="backupAnimation"><div class="spinner"></div><div><div style="font-weight:600;font-size:14px;">Creating backup snapshot…</div><div class="text-sm text-muted">Compressing your files into ZIP archive</div></div></div>
+        <div class="backup-stats-grid">
+          <div class="backup-stat-card"><div style="font-size:28px;">📦</div><div class="backup-stat-value text-accent" id="bkp-total">0</div><div class="backup-stat-label">Total Backups</div></div>
+          <div class="backup-stat-card"><div style="font-size:28px;">💿</div><div class="backup-stat-value text-success" id="bkp-size">0 MB</div><div class="backup-stat-label">Total Size</div></div>
+          <div class="backup-stat-card"><div style="font-size:28px;">🔄</div><div class="backup-stat-value" style="color:var(--accent-warning);" id="bkp-restores">0</div><div class="backup-stat-label">Restores</div></div>
+        </div>
+        <div class="glass-card">
+          <div class="card-header"><div class="card-title">📋 Backup History</div></div>
+          <div class="files-table-wrap">
+            <table><thead><tr><th>#</th><th>Backup Name</th><th>Files</th><th>Size</th><th>Created</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="backupTableBody"><tr><td colspan="7"><div class="empty-state"><div class="empty-icon">💾</div><h3>No backups yet</h3></div></td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ANALYTICS -->
+      <div class="panel" id="panel-analytics">
+        <h1 class="page-title">📈 Analytics</h1>
+        <p class="page-subtitle">Your platform activity, storage trends, and performance metrics</p>
+        <div class="analytics-grid">
+          <div class="glass-card"><div class="card-header"><div class="card-title">⬆️ Upload Growth (7 days)</div></div><div class="card-body"><div class="chart-container"><canvas id="uploadChart"></canvas></div></div></div>
+          <div class="glass-card"><div class="card-header"><div class="card-title">💿 Storage by File Type</div></div><div class="card-body"><div class="chart-container"><canvas id="storageChart"></canvas></div></div></div>
+          <div class="glass-card"><div class="card-header"><div class="card-title">🔄 Sync Activity (7 days)</div></div><div class="card-body"><div class="chart-container"><canvas id="syncChart"></canvas></div></div></div>
+          <div class="glass-card"><div class="card-header"><div class="card-title">💾 Backup Frequency (7 days)</div></div><div class="card-body"><div class="chart-container"><canvas id="backupChart"></canvas></div></div></div>
+        </div>
+      </div>
+
+      <!-- ADMIN PANEL -->
+      <div class="panel" id="panel-admin">
+        <h1 class="page-title">👑 Admin Panel</h1>
+        <p class="page-subtitle">Manage all users, view their data, and control platform-wide settings</p>
+
+        <!-- Platform Stats -->
+        <div class="admin-stats-grid" id="adminStatsGrid">
+          <div class="admin-stat-card"><div class="admin-stat-icon">👥</div><div class="admin-stat-value" id="adm-users">—</div><div class="admin-stat-label">Total Users</div></div>
+          <div class="admin-stat-card"><div class="admin-stat-icon">📁</div><div class="admin-stat-value" id="adm-files">—</div><div class="admin-stat-label">Total Files</div></div>
+          <div class="admin-stat-card"><div class="admin-stat-icon">💿</div><div class="admin-stat-value" id="adm-storage">—</div><div class="admin-stat-label">Platform Storage</div></div>
+          <div class="admin-stat-card"><div class="admin-stat-icon">💾</div><div class="admin-stat-value" id="adm-backups">—</div><div class="admin-stat-label">Total Backups</div></div>
+          <div class="admin-stat-card"><div class="admin-stat-icon">🔄</div><div class="admin-stat-value" id="adm-syncs">—</div><div class="admin-stat-label">Sync Events</div></div>
+          <div class="admin-stat-card"><div class="admin-stat-icon">👑</div><div class="admin-stat-value" id="adm-admins">—</div><div class="admin-stat-label">Admins</div></div>
+        </div>
+
+        <!-- User Management Table -->
+        <div class="glass-card" style="margin-top:24px;">
+          <div class="card-header">
+            <div class="card-title">👥 User Management</div>
+            <button class="btn btn-secondary btn-sm" onclick="loadAdminPanel()">🔃 Refresh</button>
+          </div>
+          <div class="files-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Files</th>
+                  <th>Storage</th>
+                  <th>Backups</th>
+                  <th>Joined</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminUserTableBody">
+                <tr><td colspan="8"><div class="empty-state"><div class="empty-icon">👥</div><h3>Loading users…</h3></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- User File Viewer -->
+        <div class="glass-card" style="margin-top:24px;display:none;" id="userFileViewer">
+          <div class="card-header">
+            <div class="card-title" id="userFileViewerTitle">📁 User Files</div>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('userFileViewer').style.display='none'">✕ Close</button>
+          </div>
+          <div class="files-table-wrap">
+            <table>
+              <thead><tr><th>File</th><th>Type</th><th>Size</th><th>Version</th><th>Folder</th><th>Uploaded</th></tr></thead>
+              <tbody id="userFilesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content-panels -->
+  </main>
+</div><!-- /app-layout -->
+
+<script src="script.js"></script>
+</body>
+</html>
