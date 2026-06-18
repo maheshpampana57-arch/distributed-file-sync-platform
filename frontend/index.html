@@ -7,8 +7,14 @@
   <meta name="description" content="Secure cloud-style distributed file synchronization and backup platform." />
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="mock-api.js"></script>
 </head>
 <body>
+
+<!-- DEMO MODE BANNER -->
+<div id="demoBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:linear-gradient(90deg,#f59e0b,#d97706);color:#000;text-align:center;padding:8px 16px;font-size:13px;font-weight:700;">
+  🌐 Demo Mode — Running in browser (GitHub Pages). Data saved locally. <a href="https://github.com/maheshpampana57-arch/distributed-file-sync-platform" style="color:#000;margin-left:12px;text-decoration:underline;">View Source on GitHub ↗</a>
+</div>
 
 <!-- ============================================================ LOADING ============================================================ -->
 <div class="loading-screen" id="loadingScreen">

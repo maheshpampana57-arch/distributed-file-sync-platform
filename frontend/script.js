@@ -11,6 +11,7 @@
 const state = {
   token:         null,
   currentUser:   null,
+  demoMode:      false,
   currentPanel:  'dashboard',
   currentFolder: '/',
   folders:       ['/'],
@@ -27,21 +28,37 @@ const state = {
 const API = 'http://localhost:8080/api';
 
 async function api(method, endpoint, body = null, isFormData = false) {
+  // In demo mode — route straight to MockAPI
+  if (state.demoMode) {
+    const payload = body && typeof body === 'object' ? { ...body, _token: state.token } : { _token: state.token };
+    const result  = MockAPI.handle(method, endpoint, payload);
+    if (!result.success && result._code === 401) { logout(true); throw new Error('Session expired'); }
+    return result;
+  }
+
   const headers = {};
   if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
   if (body && !isFormData) headers['Content-Type'] = 'application/json';
-
   const opts = { method, headers };
   if (body) opts.body = isFormData ? body : JSON.stringify(body);
 
-  const resp = await fetch(API + endpoint, opts);
-  const data = await resp.json().catch(() => ({ success: false, message: resp.statusText }));
-  if (!resp.ok && resp.status === 401) {
-    // Token expired
-    logout(true);
-    throw new Error('Session expired');
+  try {
+    const resp = await fetch(API + endpoint, opts);
+    const data = await resp.json().catch(() => ({ success: false, message: resp.statusText }));
+    if (!resp.ok && resp.status === 401) { logout(true); throw new Error('Session expired'); }
+    return data;
+  } catch (err) {
+    if (err.message === 'Session expired') throw err;
+    // Network error — backend unreachable, switch to demo mode
+    if (!state.demoMode) {
+      state.demoMode = true;
+      document.getElementById('demoBanner').style.display = 'block';
+      document.getElementById('appLayout').style.paddingTop = '40px';
+      showToast('🌐 Backend offline — running in Demo Mode', 'warning');
+    }
+    const payload = body && typeof body === 'object' ? { ...body, _token: state.token } : { _token: state.token };
+    return MockAPI.handle(method, endpoint, payload);
   }
-  return data;
 }
 
 // ================================================================
@@ -409,41 +426,59 @@ function setupDragDrop() {
 
 function uploadFile(file) {
   if (!state.token) { showToast('Please login first', 'error'); return; }
-  const fd = new FormData();
-  fd.append('file', file);
-  fd.append('folder', state.currentFolder || '/');
 
-  const prog   = document.getElementById('uploadProgress');
-  const fill   = document.getElementById('progressFill');
-  const name   = document.getElementById('uploadFileName');
-  const pct    = document.getElementById('uploadPercent');
-
+  const prog = document.getElementById('uploadProgress');
+  const fill = document.getElementById('progressFill');
+  const name = document.getElementById('uploadFileName');
+  const pct  = document.getElementById('uploadPercent');
   prog.style.display = 'block';
   name.textContent   = file.name;
 
+  // Demo mode — simulate upload with progress animation
+  if (state.demoMode) {
+    let p = 0;
+    const timer = setInterval(() => {
+      p = Math.min(p + 20, 100);
+      fill.style.width = p + '%'; pct.textContent = p + '%';
+      if (p >= 100) {
+        clearInterval(timer);
+        api('POST', '/upload', { filename: file.name, size: file.size, folder: state.currentFolder || '/' })
+          .then(data => {
+            prog.style.display = 'none'; fill.style.width = '0%';
+            if (data.success) {
+              showToast(`✅ ${data.file.filename} uploaded (demo)`, 'success');
+              if (state.currentPanel === 'files') loadFiles();
+              loadDashboard();
+            } else showToast(data.message || 'Upload failed', 'error');
+          });
+      }
+    }, 120);
+    return;
+  }
+
+  // Real mode — XHR with progress
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('folder', state.currentFolder || '/');
   const xhr = new XMLHttpRequest();
   xhr.upload.onprogress = e => {
     if (e.lengthComputable) {
       const p = Math.round(e.loaded / e.total * 100);
-      fill.style.width = p + '%';
-      pct.textContent  = p + '%';
+      fill.style.width = p + '%'; pct.textContent = p + '%';
     }
   };
   xhr.onload = () => {
-    prog.style.display = 'none';
-    fill.style.width   = '0%';
+    prog.style.display = 'none'; fill.style.width = '0%';
     try {
       const data = JSON.parse(xhr.responseText);
       if (data.success) {
         showToast(`✅ ${data.file.filename} uploaded (v${data.file.version})`, 'success');
         if (state.currentPanel === 'files') loadFiles();
         loadDashboard();
-      } else {
-        showToast(data.message || 'Upload failed', 'error');
-      }
+      } else showToast(data.message || 'Upload failed', 'error');
     } catch { showToast('Upload error', 'error'); }
   };
-  xhr.onerror = () => { prog.style.display = 'none'; showToast('Upload failed — network error', 'error'); };
+  xhr.onerror = () => { prog.style.display = 'none'; showToast('Upload failed', 'error'); };
   xhr.open('POST', API + '/upload');
   if (state.token) xhr.setRequestHeader('Authorization', `Bearer ${state.token}`);
   xhr.send(fd);
@@ -898,11 +933,31 @@ window.addEventListener('DOMContentLoaded', async () => {
   const savedToken = localStorage.getItem('cs_token');
   if (savedToken) {
     state.token = savedToken;
+
+    // Check if it's a demo token first (works offline)
+    if (savedToken.startsWith('demo.')) {
+      const decoded = MockAPI.parseToken(savedToken);
+      if (decoded) {
+        state.demoMode = true;
+        document.getElementById('demoBanner').style.display = 'block';
+        document.getElementById('appLayout').style.paddingTop = '40px';
+        const meData = await api('GET', '/auth/me');
+        if (meData.success) {
+          state.currentUser = meData.user;
+          document.getElementById('loginScreen').style.display = 'none';
+          document.getElementById('appLayout').classList.remove('hidden');
+          applyUserUI();
+          initApp();
+          return;
+        }
+      }
+    }
+
+    // Try real backend session restore
     try {
       const meData = await api('GET', '/auth/me');
       if (meData.success) {
         state.currentUser = meData.user;
-        // Skip login screen
         document.getElementById('loginScreen').style.display = 'none';
         document.getElementById('appLayout').classList.remove('hidden');
         applyUserUI();
@@ -910,7 +965,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         return;
       }
     } catch {}
-    // Token invalid — clear it
+
     localStorage.removeItem('cs_token');
     state.token = null;
   }
